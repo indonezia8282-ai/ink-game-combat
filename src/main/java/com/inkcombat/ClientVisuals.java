@@ -28,14 +28,14 @@ public class ClientVisuals {
     private static final ResourceLocation WHITE_TEX = new ResourceLocation("textures/misc/white.png");
 
     public static void triggerEffect(UUID playerId, int effectType) {
-        FLASH_TIMERS.put(playerId, 6); // Белая вспышка на 6 тиков (0.3 сек)
+        FLASH_TIMERS.put(playerId, 4); // Четкая вспышка на 4 тика (0.2 сек), повторяет движение модели
         if (effectType == 2) {
-            shakeTicks = 8; // Тряска камеры при контрударе
+            shakeTicks = 7;
         }
     }
 
     public static void triggerDashFov() {
-        dashFovTicks = 8; // Увеличение угла обзора при рывке
+        dashFovTicks = 8;
     }
 
     @SubscribeEvent
@@ -49,7 +49,6 @@ public class ClientVisuals {
         if (shakeTicks > 0) shakeTicks--;
     }
 
-    // Яркая белая вспышка поверх модели игрока при увороте
     @SubscribeEvent
     public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
         Player player = event.getEntity();
@@ -57,9 +56,10 @@ public class ClientVisuals {
         if (ticks != null && ticks > 0) {
             PoseStack poseStack = event.getPoseStack();
             MultiBufferSource buffer = event.getMultiBufferSource();
-            float alpha = (ticks / 6.0f) * 0.75f;
+            float alpha = (ticks / 4.0f) * 0.65f;
 
             poseStack.pushPose();
+            poseStack.scale(1.03f, 1.03f, 1.03f); // Легкий контурный ореол поверх модели
             var vertexConsumer = buffer.getBuffer(RenderType.entityTranslucentEmissive(WHITE_TEX));
             event.getRenderer().getModel().renderToBuffer(
                     poseStack,
@@ -72,20 +72,18 @@ public class ClientVisuals {
         }
     }
 
-    // Эффект скорости (FOV) при рывке
     @SubscribeEvent
     public static void onComputeFov(ComputeFovModifierEvent event) {
         if (dashFovTicks > 0) {
-            float boost = (dashFovTicks / 8.0f) * 0.15f;
+            float boost = (dashFovTicks / 8.0f) * 0.16f;
             event.setNewFovModifier(event.getNewFovModifier() + boost);
         }
     }
 
-    // Динамичная тряска камеры при контрударе
     @SubscribeEvent
     public static void onCameraSetup(ViewportEvent.ComputeCameraAngles event) {
         if (shakeTicks > 0 && Minecraft.getInstance().player != null) {
-            float intensity = (shakeTicks / 8.0f) * 3.5f;
+            float intensity = (shakeTicks / 7.0f) * 3.5f;
             float time = Minecraft.getInstance().player.tickCount + (float) event.getPartialTick();
             event.setYaw(event.getYaw() + (float) Math.sin(time * 2.5f) * intensity);
             event.setPitch(event.getPitch() + (float) Math.cos(time * 3.0f) * intensity);
