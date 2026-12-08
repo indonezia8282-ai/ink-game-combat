@@ -19,11 +19,19 @@ public class ClientEvents {
             "key.categories.inkcombat"
     );
 
+    public static final KeyMapping QTE_KEY = new KeyMapping(
+            "key.inkcombat.qte",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_F,
+            "key.categories.inkcombat"
+    );
+
     @Mod.EventBusSubscriber(modid = InkCombatMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static class ClientModBusEvents {
         @SubscribeEvent
         public static void onKeyRegister(RegisterKeyMappingsEvent event) {
             event.register(DODGE_KEY);
+            event.register(QTE_KEY);
         }
     }
 
@@ -31,7 +39,14 @@ public class ClientEvents {
     public static class ClientForgeEvents {
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
-            if (DODGE_KEY.consumeClick() && Minecraft.getInstance().player != null) {
+            if (Minecraft.getInstance().player == null) return;
+
+            if (QTE_KEY.consumeClick() && ClientQteHud.isQteActive()) {
+                NetworkHandler.INSTANCE.sendToServer(new QteActionPacket());
+                return;
+            }
+
+            if (DODGE_KEY.consumeClick()) {
                 var input = Minecraft.getInstance().player.input;
                 NetworkHandler.INSTANCE.sendToServer(new DodgePacket(input.forwardImpulse, input.leftImpulse));
                 ClientVisuals.triggerDashFov();
