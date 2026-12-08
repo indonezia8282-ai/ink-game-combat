@@ -46,7 +46,6 @@ public class CombatEvents {
             player.hurtMarked = true;
         }
 
-        // Выполнение синхронного пинка ровно в момент удара ногой в анимации
         if (data.pendingKickTicks > 0) {
             data.pendingKickTicks--;
             if (data.pendingKickTicks == 0 && data.pendingKickTarget != null) {
@@ -58,11 +57,11 @@ public class CombatEvents {
                     double dx = attacker.getX() - player.getX();
                     double dz = attacker.getZ() - player.getZ();
                     attacker.knockback(data.pendingKickPower, -dx, -dz);
-                    attacker.setDeltaMovement(attacker.getDeltaMovement().add(0, 0.35, 0));
+                    attacker.setDeltaMovement(attacker.getDeltaMovement().add(0, 0.38, 0));
                     attacker.hurtMarked = true;
 
-                    attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 4));
-                    attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 2));
+                    attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 4));
+                    attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 45, 2));
 
                     player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 1.6f);
                     NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new VisualEffectPacket(player.getUUID(), 2));
@@ -74,16 +73,14 @@ public class CombatEvents {
         if (data.qteTicks > 0) {
             data.qteTicks--;
             if (data.qteTicks == 0) {
-                NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new QteSyncPacket(false, 0));
-                player.displayClientMessage(Component.literal("§c§l[QTE ПРОВАЛЕН!]"), true);
-                if (data.qteOpponent != null) {
-                    Entity opp = player.serverLevel().getEntity(data.qteOpponent);
-                    if (opp instanceof LivingEntity attacker) {
-                        DodgeData.get(attacker.getUUID()).stunTicks = 0;
-                        player.hurt(player.damageSources().mobAttack(attacker), 4.0f);
-                    }
+                if (data.qteRound < 3) {
+                    data.qteRound++;
+                    data.qteTicks = 22;
+                    data.qteExpectedKey = QteActionPacket.randomQteKey();
+                    NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new QteSyncPacket(true, 22, data.qteExpectedKey, data.qteRound));
+                } else {
+                    QteActionPacket.finishQteBattle(player, data);
                 }
-                data.qteOpponent = null;
             }
         }
 
@@ -99,7 +96,15 @@ public class CombatEvents {
     public static void onLivingAttack(LivingAttackEvent event) {
         if (event.getEntity().level().isClientSide()) return;
 
-        if (event.getSource().getEntity() instanceof LivingEntity att) {
+        if (event.getSource().getEntity() instanceof ServerPlayer attackerPlayer) {
+            if (DodgeData.get(attackerPlayer.getUUID()).stunTicks > 0) {
+                event.setCanceled(true);
+                return;
+            }
+            if (isKnife(attackerPlayer.getMainHandItem())) {
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> attackerPlayer), new PlayAnimPacket(attackerPlayer.getUUID(), "knife_slash"));
+            }
+        } else if (event.getSource().getEntity() instanceof LivingEntity att) {
             if (DodgeData.get(att.getUUID()).stunTicks > 0) {
                 event.setCanceled(true);
                 return;
@@ -113,41 +118,73 @@ public class CombatEvents {
             event.setCanceled(true);
             data.iframesTicks = 0;
             data.dodgeCombo++;
-            data.comboResetTicks = 100;
+            data.comboResetTicks = 140;
 
-            defender.level().playSound(null, defender.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.4f);
+            defender.level().playSound(null, defender.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f + (data.dodgeCombo * 0.1f));
 
-            if (data.dodgeCombo >= 3) {
+            if (data.dodgeCombo == 1 || data.dodgeCombo == 4) {
+                defender.displayClientMessage(Component.literal("§fУворот! §e(" + data.dodgeCombo + "/6)"), true);
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "dodge_1"));
+                return;
+            }
+
+            if (data.dodgeCombo == 2 || data.dodgeCombo == 5) {
+                defender.displayClientMessage(Component.literal("§fУворот! §e(" + data.dodgeCombo + "/6)"), true);
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "dodge_2"));
+                return;
+            }
+
+            if (data.dodgeCombo == 3) {
+                defender.displayClientMessage(Component.literal("§b§l[БЛОК И ПИНОК! 3/6]"), true);
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "dodge_3_counter"));
+
+                if (event.getSource().getEntity() instanceof LivingEntity attacker) {
+                    data.pendingKickTicks = 6;
+                    data.pendingKickTarget = attacker.getUUID();
+                    data.pendingKickPower = 2.0F;
+                }
+                return;
+            }
+
+            if (data.dodgeCombo >= 6) {
                 data.dodgeCombo = 0;
                 data.comboResetTicks = 0;
 
                 if (event.getSource().getEntity() instanceof LivingEntity attacker) {
                     if (isKnife(attacker.getMainHandItem())) {
-                        int qteDuration = 30;
-                        data.qteTicks = qteDuration;
-                        data.qteMaxTicks = qteDuration;
+                        double angle = Math.toRadians(defender.getYRot());
+                        double targetX = defender.getX() - Math.sin(angle) * 1.1;
+                        double targetZ = defender.getZ() + Math.cos(angle) * 1.1;
+                        attacker.teleportTo(targetX, defender.getY(), targetZ);
+
+                        int roundDuration = 22;
+                        data.qteTicks = roundDuration;
+                        data.qteRound = 1;
+                        data.qteScore = 0;
+                        data.qteExpectedKey = QteActionPacket.randomQteKey();
                         data.qteOpponent = attacker.getUUID();
-                        data.stunTicks = qteDuration;
+                        data.stunTicks = 75;
 
-                        DodgeData.get(attacker.getUUID()).stunTicks = qteDuration;
+                        DodgeData.get(attacker.getUUID()).stunTicks = 75;
 
-                        NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> defender), new QteSyncPacket(true, qteDuration));
-                        NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
-                        defender.displayClientMessage(Component.literal("§e§l[ЖМИ F ДЛЯ ПЕРЕХВАТА!]"), true);
+                        NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> defender), new QteSyncPacket(true, roundDuration, data.qteExpectedKey, 1));
+                        NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "qte_struggle"));
+                        if (attacker instanceof ServerPlayer attackerSp) {
+                            NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> attackerSp), new PlayAnimPacket(attackerSp.getUUID(), "qte_struggle"));
+                        }
+                        defender.displayClientMessage(Component.literal("§e§l[БОРЬБА ЗА НОЖ! ЖМИ БУКВЫ!]"), true);
                         return;
                     }
 
-                    // Обычный контрудар с синхронным пинком через 4 тика (момент замаха ногой)
-                    defender.displayClientMessage(Component.literal("§b§l[КОНТРУДАР! 3/3]"), true);
-                    NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "counter_kick"));
-
-                    data.pendingKickTicks = 4;
+                    defender.displayClientMessage(Component.literal("§b§l[ФИНАЛЬНЫЙ ПИНОК! 6/6]"), true);
+                    NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "dodge_3_counter"));
+                    data.pendingKickTicks = 6;
                     data.pendingKickTarget = attacker.getUUID();
-                    data.pendingKickPower = 1.9F;
+                    data.pendingKickPower = 2.3F;
                 }
-            } else {
-                defender.displayClientMessage(Component.literal("§fУворот! §e(" + data.dodgeCombo + "/3)"), true);
-                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
             }
         }
     }
