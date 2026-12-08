@@ -6,6 +6,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.PacketDistributor;
 
 import java.util.function.Supplier;
 
@@ -34,14 +35,13 @@ public class DodgePacket {
 
             DodgeData data = DodgeData.get(player.getUUID());
             if (data.cooldownTicks <= 0) {
-                data.iframesTicks = 10;   // 0.5 сек неуязвимости
-                data.cooldownTicks = 20;  // 1 сек перезарядки
+                data.iframesTicks = 10;
+                data.cooldownTicks = 20;
 
                 Vec3 look = player.getLookAngle();
                 Vec3 forwardVec = new Vec3(look.x, 0, look.z).normalize();
                 Vec3 rightVec = new Vec3(-forwardVec.z, 0, forwardVec.x);
 
-                // Если кнопки движения не нажаты — отскок назад (-1)
                 float fwd = (msg.forward == 0 && msg.strafe == 0) ? -1.0f : msg.forward;
                 float str = msg.strafe;
 
@@ -53,6 +53,11 @@ public class DodgePacket {
                 player.setDeltaMovement(player.getDeltaMovement().add(dashDir.x, 0.18, dashDir.z));
                 player.hurtMarked = true;
 
+                String anim = "dodge_back";
+                if (str > 0.1f) anim = "dodge_left";
+                else if (str < -0.1f) anim = "dodge_right";
+
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new PlayAnimPacket(player.getUUID(), anim));
                 player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6f, 1.5f);
             }
         });
