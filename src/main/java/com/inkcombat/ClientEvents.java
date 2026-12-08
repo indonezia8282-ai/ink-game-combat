@@ -19,6 +19,13 @@ public class ClientEvents {
             "key.categories.inkcombat"
     );
 
+    public static final KeyMapping DASH_KEY = new KeyMapping(
+            "key.inkcombat.dash",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_LEFT_ALT,
+            "key.categories.inkcombat"
+    );
+
     public static final KeyMapping QTE_KEY = new KeyMapping(
             "key.inkcombat.qte",
             InputConstants.Type.KEYSYM,
@@ -31,6 +38,7 @@ public class ClientEvents {
         @SubscribeEvent
         public static void onKeyRegister(RegisterKeyMappingsEvent event) {
             event.register(DODGE_KEY);
+            event.register(DASH_KEY);
             event.register(QTE_KEY);
         }
     }
@@ -46,10 +54,16 @@ public class ClientEvents {
                 return;
             }
 
+            if (DASH_KEY.consumeClick()) {
+                var input = Minecraft.getInstance().player.input;
+                NetworkHandler.INSTANCE.sendToServer(new DashPacket(input.forwardImpulse, input.leftImpulse));
+                ClientVisuals.triggerDashFov();
+                return;
+            }
+
             if (DODGE_KEY.consumeClick()) {
                 var input = Minecraft.getInstance().player.input;
                 NetworkHandler.INSTANCE.sendToServer(new DodgePacket(input.forwardImpulse, input.leftImpulse));
-                ClientVisuals.triggerDashFov();
             }
         }
     }
