@@ -1,10 +1,8 @@
 pluginManagement {
     repositories {
+        maven { url = "https://fabricmc.net" }
+        maven { url = "https://architectury.dev" }
+        maven { url = "https://minecraftforge.net" }
         gradlePluginPortal()
-        mavenCentral()
-        maven {
-            name = 'MinecraftForge'
-            url = 'https://minecraftforge.net'
-        }
     }
 }
