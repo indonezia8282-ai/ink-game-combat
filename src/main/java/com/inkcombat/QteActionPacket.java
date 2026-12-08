@@ -6,8 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -35,15 +33,16 @@ public class QteActionPacket {
 
             Entity opponentEntity = defender.serverLevel().getEntity(data.qteOpponent);
             data.qteTicks = 0;
-            data.stunTicks = 0;
+            data.stunTicks = 10; // Держим стойку на время серии ударов до пинка
             data.qteOpponent = null;
 
             NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> defender), new QteSyncPacket(false, 0));
 
             if (opponentEntity instanceof LivingEntity attacker) {
                 DodgeData attackerData = DodgeData.get(attacker.getUUID());
-                attackerData.stunTicks = 0;
+                attackerData.stunTicks = 10;
 
+                // Крадем нож из руки атакующего
                 ItemStack stolenKnife = attacker.getMainHandItem().copy();
                 if (!stolenKnife.isEmpty()) {
                     attacker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -54,22 +53,18 @@ public class QteActionPacket {
                     }
                 }
 
-                attacker.hurt(defender.damageSources().playerAttack(defender), 6.0f);
-                double dx = attacker.getX() - defender.getX();
-                double dz = attacker.getZ() - defender.getZ();
-                attacker.knockback(2.2F, -dx, -dz);
-                attacker.setDeltaMovement(attacker.getDeltaMovement().add(0, 0.35, 0));
-                attacker.hurtMarked = true;
-
-                attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 4));
-                attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 2));
-
+                // Первый удар в серии + запуск комбо-анимации
+                attacker.hurt(defender.damageSources().playerAttack(defender), 3.0f);
                 defender.displayClientMessage(Component.literal("§a§l[ПЕРЕХВАТ НОЖА! УСПЕХ!]"), true);
-                defender.level().playSound(null, defender.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0f, 1.2f);
-                defender.level().playSound(null, defender.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 1.6f);
+                defender.level().playSound(null, defender.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0f, 1.3f);
 
-                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 2));
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
                 NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "qte_steal_win"));
+
+                // Запланированный финальный пинок на 0.55 сек анимации (9 тиков)
+                data.pendingKickTicks = 9;
+                data.pendingKickTarget = attacker.getUUID();
+                data.pendingKickPower = 2.3F;
             }
         });
         ctx.get().setPacketHandled(true);
