@@ -8,11 +8,14 @@ public class DodgeData {
     public int iframesTicks = 0;
     public int cooldownTicks = 0;
     public int dashCooldownTicks = 0;
-    public int dodgeCombo = 0;
+    public int dodgeCombo = 0;        // Счетчик от 0 до 6
     public int comboResetTicks = 0;
 
+    // 3-раундовая QTE-борьба за нож на 6-м увороте
     public int qteTicks = 0;
-    public int qteMaxTicks = 0;
+    public int qteRound = 0;          // 1, 2 или 3
+    public int qteScore = 0;          // Сколько раз защитник попал в тайминг
+    public char qteExpectedKey = 'F'; // Текущая буква ('F', 'R' или 'Q')
     public UUID qteOpponent = null;
     public int stunTicks = 0;
 
