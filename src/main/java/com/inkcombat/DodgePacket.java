@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
 
 import java.util.function.Supplier;
 
@@ -34,15 +33,8 @@ public class DodgePacket {
 
             DodgeData data = DodgeData.get(player.getUUID());
             if (data.cooldownTicks <= 0 && data.stunTicks <= 0) {
-                data.iframesTicks = 10;   // 0.5 сек неуязвимости
-                data.cooldownTicks = 18;  // 0.9 сек перезарядка
-
-                // Уклонение на месте: выбираем направление наклона корпуса по нажатой клавише A / D / S
-                String anim = "dodge_back";
-                if (msg.strafe > 0.1f) anim = "dodge_left";
-                else if (msg.strafe < -0.1f) anim = "dodge_right";
-
-                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new PlayAnimPacket(player.getUUID(), anim));
+                data.iframesTicks = 11;   // Окно уклонения 0.55 сек
+                data.cooldownTicks = 16;  // Перезарядка 0.8 сек
                 player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.5f, 1.6f);
             }
         });
