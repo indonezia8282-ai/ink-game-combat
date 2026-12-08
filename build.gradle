@@ -31,8 +31,9 @@ repositories {
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
-    implementation fg.deobf("maven.modrinth:playeranimator:1.0.2-rc1+1.20")
+    // implementation fg.deobf("maven.modrinth:playeranimator:1.0.2-rc1+1.20-forge")
 }
+
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
