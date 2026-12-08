@@ -47,11 +47,21 @@ public class ClientEvents {
     public static class ClientForgeEvents {
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
-            if (Minecraft.getInstance().player == null) return;
+            if (Minecraft.getInstance().player == null || event.getAction() != GLFW.GLFW_PRESS) return;
 
-            if (QTE_KEY.consumeClick() && ClientQteHud.isQteActive()) {
-                NetworkHandler.INSTANCE.sendToServer(new QteActionPacket());
-                return;
+            // Во время QTE-мини-игры считываем нажатие F, R или Q
+            if (ClientQteHud.isQteActive()) {
+                int key = event.getKey();
+                if (key == GLFW.GLFW_KEY_F) {
+                    NetworkHandler.INSTANCE.sendToServer(new QteActionPacket('F'));
+                    return;
+                } else if (key == GLFW.GLFW_KEY_R) {
+                    NetworkHandler.INSTANCE.sendToServer(new QteActionPacket('R'));
+                    return;
+                } else if (key == GLFW.GLFW_KEY_Q) {
+                    NetworkHandler.INSTANCE.sendToServer(new QteActionPacket('Q'));
+                    return;
+                }
             }
 
             if (DASH_KEY.consumeClick()) {
