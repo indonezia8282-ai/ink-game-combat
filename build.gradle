@@ -24,16 +24,17 @@ repositories {
         url = "https://neoforged.net"
     }
     maven {
-        name = "Modrinth"
-        url = "https://modrinth.com"
+        url "https://cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
     }
 }
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
-    // implementation fg.deobf("maven.modrinth:playeranimator:1.0.2-rc1+1.20-forge")
+    implementation fg.deobf("curse.maven:playeranimator-658587:4587214")
 }
-
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
