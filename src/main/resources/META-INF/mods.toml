@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="inkcombat"
+version="1.0.0"
+displayName="Ink Game Combat"
+description='''Ink Game Hide n Seek combat mechanics'''
+
+[[dependencies.inkcombat]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.inkcombat]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.inkcombat]]
+    modId="playeranimator"
+    mandatory=false
+    versionRange="[1.0.2,)"
+    ordering="NONE"
+    side="CLIENT"
