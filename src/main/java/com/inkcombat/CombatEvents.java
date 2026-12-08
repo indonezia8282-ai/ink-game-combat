@@ -113,6 +113,7 @@ public class CombatEvents {
 
                     defender.displayClientMessage(Component.literal("§b§l[КОНТРУДАР! 3/3]"), true);
                     NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 2));
+                    NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "counter_kick"));
 
                     double dx = attacker.getX() - defender.getX();
                     double dz = attacker.getZ() - defender.getZ();
