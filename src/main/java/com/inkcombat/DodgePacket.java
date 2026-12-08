@@ -10,12 +10,21 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 public class DodgePacket {
-    public DodgePacket() {}
+    private final float forward;
+    private final float strafe;
 
-    public static void encode(DodgePacket msg, FriendlyByteBuf buf) {}
+    public DodgePacket(float forward, float strafe) {
+        this.forward = forward;
+        this.strafe = strafe;
+    }
+
+    public static void encode(DodgePacket msg, FriendlyByteBuf buf) {
+        buf.writeFloat(msg.forward);
+        buf.writeFloat(msg.strafe);
+    }
 
     public static DodgePacket decode(FriendlyByteBuf buf) {
-        return new DodgePacket();
+        return new DodgePacket(buf.readFloat(), buf.readFloat());
     }
 
     public static void handle(DodgePacket msg, Supplier<NetworkEvent.Context> ctx) {
@@ -28,17 +37,25 @@ public class DodgePacket {
                 data.iframesTicks = 10;   // 0.5 сек неуязвимости
                 data.cooldownTicks = 20;  // 1 сек перезарядки
 
-                // Небольшой рывок в сторону взгляда (или назад/вбок при движении)
                 Vec3 look = player.getLookAngle();
-                Vec3 dash = new Vec3(look.x, 0, look.z).normalize().scale(0.65);
-                player.setDeltaMovement(player.getDeltaMovement().add(dash.x, 0.15, dash.z));
+                Vec3 forwardVec = new Vec3(look.x, 0, look.z).normalize();
+                Vec3 rightVec = new Vec3(-forwardVec.z, 0, forwardVec.x);
+
+                // Если кнопки движения не нажаты — отскок назад (-1)
+                float fwd = (msg.forward == 0 && msg.strafe == 0) ? -1.0f : msg.forward;
+                float str = msg.strafe;
+
+                Vec3 dashDir = forwardVec.scale(fwd).add(rightVec.scale(-str));
+                if (dashDir.lengthSqr() > 0) {
+                    dashDir = dashDir.normalize().scale(0.75);
+                }
+
+                player.setDeltaMovement(player.getDeltaMovement().add(dashDir.x, 0.18, dashDir.z));
                 player.hurtMarked = true;
 
-                // Звук уворота
                 player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6f, 1.5f);
             }
         });
         ctx.get().setPacketHandled(true);
     }
 }
-
