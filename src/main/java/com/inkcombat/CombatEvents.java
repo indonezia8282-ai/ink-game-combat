@@ -1,8 +1,6 @@
 package com.inkcombat;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,6 +12,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
 
 @Mod.EventBusSubscriber(modid = InkCombatMod.MODID)
 public class CombatEvents {
@@ -41,34 +40,27 @@ public class CombatEvents {
 
         DodgeData data = DodgeData.get(defender.getUUID());
 
-        // Если активны I-frames — уклонение сработало!
         if (data.iframesTicks > 0) {
             event.setCanceled(true);
-            data.iframesTicks = 0; // Закрываем окно после успешного уворота от 1 удара
+            data.iframesTicks = 0;
             data.dodgeCombo++;
-            data.comboResetTicks = 100; // 5 секунд на следующее уклонение в серии
+            data.comboResetTicks = 100;
 
-            // Белая вспышка частицами + звук уклонения
-            if (defender.level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.FLASH, defender.getX(), defender.getY() + 1.0, defender.getZ(), 1, 0, 0, 0, 0);
-            }
             defender.level().playSound(null, defender.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.4f);
 
-            // Проверяем, достигло ли комбо 3 уворотов
             if (data.dodgeCombo >= 3) {
                 data.dodgeCombo = 0;
                 data.comboResetTicks = 0;
 
                 defender.displayClientMessage(Component.literal("§b§l[КОНТРУДАР! 3/3]"), true);
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 2));
 
-                // Если атакующий — живое существо (игрок или моб), отбрасываем и оглушаем его
                 if (event.getSource().getEntity() instanceof LivingEntity attacker) {
                     double dx = attacker.getX() - defender.getX();
                     double dz = attacker.getZ() - defender.getZ();
-                    attacker.knockback(1.8F, -dx, -dz); // Сильное отбрасывание назад
+                    attacker.knockback(1.8F, -dx, -dz);
                     attacker.hurtMarked = true;
 
-                    // Короткое оглушение (замедление + слабость на 1.5 сек)
                     attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 3));
                     attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30, 2));
 
@@ -76,6 +68,7 @@ public class CombatEvents {
                 }
             } else {
                 defender.displayClientMessage(Component.literal("§fУворот! §e(" + data.dodgeCombo + "/3)"), true);
+                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
             }
         }
     }
@@ -85,4 +78,3 @@ public class CombatEvents {
         DodgeData.remove(event.getEntity().getUUID());
     }
 }
-
