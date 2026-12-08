@@ -38,11 +38,37 @@ public class CombatEvents {
         DodgeData data = DodgeData.get(player.getUUID());
         if (data.iframesTicks > 0) data.iframesTicks--;
         if (data.cooldownTicks > 0) data.cooldownTicks--;
+        if (data.dashCooldownTicks > 0) data.dashCooldownTicks--;
 
         if (data.stunTicks > 0) {
             data.stunTicks--;
             player.setDeltaMovement(0, player.getDeltaMovement().y, 0);
             player.hurtMarked = true;
+        }
+
+        // Выполнение синхронного пинка ровно в момент удара ногой в анимации
+        if (data.pendingKickTicks > 0) {
+            data.pendingKickTicks--;
+            if (data.pendingKickTicks == 0 && data.pendingKickTarget != null) {
+                Entity target = player.serverLevel().getEntity(data.pendingKickTarget);
+                if (target instanceof LivingEntity attacker) {
+                    DodgeData.get(attacker.getUUID()).stunTicks = 0;
+                    attacker.hurt(player.damageSources().playerAttack(player), 4.0f);
+
+                    double dx = attacker.getX() - player.getX();
+                    double dz = attacker.getZ() - player.getZ();
+                    attacker.knockback(data.pendingKickPower, -dx, -dz);
+                    attacker.setDeltaMovement(attacker.getDeltaMovement().add(0, 0.35, 0));
+                    attacker.hurtMarked = true;
+
+                    attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 4));
+                    attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 2));
+
+                    player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 1.6f);
+                    NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new VisualEffectPacket(player.getUUID(), 2));
+                }
+                data.pendingKickTarget = null;
+            }
         }
 
         if (data.qteTicks > 0) {
@@ -111,19 +137,13 @@ public class CombatEvents {
                         return;
                     }
 
+                    // Обычный контрудар с синхронным пинком через 4 тика (момент замаха ногой)
                     defender.displayClientMessage(Component.literal("§b§l[КОНТРУДАР! 3/3]"), true);
-                    NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 2));
                     NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new PlayAnimPacket(defender.getUUID(), "counter_kick"));
 
-                    double dx = attacker.getX() - defender.getX();
-                    double dz = attacker.getZ() - defender.getZ();
-                    attacker.knockback(1.8F, -dx, -dz);
-                    attacker.hurtMarked = true;
-
-                    attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 3));
-                    attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30, 2));
-
-                    defender.level().playSound(null, defender.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.8f);
+                    data.pendingKickTicks = 4;
+                    data.pendingKickTarget = attacker.getUUID();
+                    data.pendingKickPower = 1.9F;
                 }
             } else {
                 defender.displayClientMessage(Component.literal("§fУворот! §e(" + data.dodgeCombo + "/3)"), true);
