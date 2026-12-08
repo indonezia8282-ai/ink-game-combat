@@ -1,5 +1,5 @@
 plugins {
-    id "dev.architectury.loom" version "1.6-SNAPSHOT"
+    id "dev.architectury.loom" version "1.9-SNAPSHOT"
     id "maven-publish"
 }
 
@@ -17,9 +17,6 @@ java {
 
 loom {
     silentMojangMappingsLicense()
-    forge {
-        mixinConfig "inkcombat.mixins.json"
-    }
 }
 
 repositories {
