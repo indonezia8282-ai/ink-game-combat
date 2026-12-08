@@ -1,12 +1,18 @@
 package com.inkcombat;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -17,13 +23,43 @@ import net.minecraftforge.network.PacketDistributor;
 @Mod.EventBusSubscriber(modid = InkCombatMod.MODID)
 public class CombatEvents {
 
+    public static final TagKey<Item> KNIVES_TAG = ItemTags.create(new ResourceLocation("forge", "tools/knives"));
+
+    public static boolean isKnife(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return stack.is(InkCombatMod.COMBAT_KNIFE.get()) || stack.is(KNIVES_TAG);
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
+        if (!(event.player instanceof ServerPlayer player)) return;
 
-        DodgeData data = DodgeData.get(event.player.getUUID());
+        DodgeData data = DodgeData.get(player.getUUID());
         if (data.iframesTicks > 0) data.iframesTicks--;
         if (data.cooldownTicks > 0) data.cooldownTicks--;
+
+        if (data.stunTicks > 0) {
+            data.stunTicks--;
+            player.setDeltaMovement(0, player.getDeltaMovement().y, 0);
+            player.hurtMarked = true;
+        }
+
+        if (data.qteTicks > 0) {
+            data.qteTicks--;
+            if (data.qteTicks == 0) {
+                NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new QteSyncPacket(false, 0));
+                player.displayClientMessage(Component.literal("§c§l[QTE ПРОВАЛЕН!]"), true);
+                if (data.qteOpponent != null) {
+                    Entity opp = player.serverLevel().getEntity(data.qteOpponent);
+                    if (opp instanceof LivingEntity attacker) {
+                        DodgeData.get(attacker.getUUID()).stunTicks = 0;
+                        player.hurt(player.damageSources().mobAttack(attacker), 4.0f);
+                    }
+                }
+                data.qteOpponent = null;
+            }
+        }
 
         if (data.comboResetTicks > 0) {
             data.comboResetTicks--;
@@ -36,8 +72,15 @@ public class CombatEvents {
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
         if (event.getEntity().level().isClientSide()) return;
-        if (!(event.getEntity() instanceof ServerPlayer defender)) return;
 
+        if (event.getSource().getEntity() instanceof LivingEntity att) {
+            if (DodgeData.get(att.getUUID()).stunTicks > 0) {
+                event.setCanceled(true);
+                return;
+            }
+        }
+
+        if (!(event.getEntity() instanceof ServerPlayer defender)) return;
         DodgeData data = DodgeData.get(defender.getUUID());
 
         if (data.iframesTicks > 0) {
@@ -52,10 +95,25 @@ public class CombatEvents {
                 data.dodgeCombo = 0;
                 data.comboResetTicks = 0;
 
-                defender.displayClientMessage(Component.literal("§b§l[КОНТРУДАР! 3/3]"), true);
-                NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 2));
-
                 if (event.getSource().getEntity() instanceof LivingEntity attacker) {
+                    if (isKnife(attacker.getMainHandItem())) {
+                        int qteDuration = 30;
+                        data.qteTicks = qteDuration;
+                        data.qteMaxTicks = qteDuration;
+                        data.qteOpponent = attacker.getUUID();
+                        data.stunTicks = qteDuration;
+
+                        DodgeData.get(attacker.getUUID()).stunTicks = qteDuration;
+
+                        NetworkHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> defender), new QteSyncPacket(true, qteDuration));
+                        NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
+                        defender.displayClientMessage(Component.literal("§e§l[ЖМИ F ДЛЯ ПЕРЕХВАТА!]"), true);
+                        return;
+                    }
+
+                    defender.displayClientMessage(Component.literal("§b§l[КОНТРУДАР! 3/3]"), true);
+                    NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 2));
+
                     double dx = attacker.getX() - defender.getX();
                     double dz = attacker.getZ() - defender.getZ();
                     attacker.knockback(1.8F, -dx, -dz);
