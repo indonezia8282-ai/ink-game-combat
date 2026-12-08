@@ -28,7 +28,7 @@ public class ClientVisuals {
     private static final ResourceLocation WHITE_TEX = new ResourceLocation("textures/misc/white.png");
 
     public static void triggerEffect(UUID playerId, int effectType) {
-        FLASH_TIMERS.put(playerId, 4); // Четкая вспышка на 4 тика (0.2 сек), повторяет движение модели
+        FLASH_TIMERS.put(playerId, 6);
         if (effectType == 2) {
             shakeTicks = 7;
         }
@@ -56,10 +56,9 @@ public class ClientVisuals {
         if (ticks != null && ticks > 0) {
             PoseStack poseStack = event.getPoseStack();
             MultiBufferSource buffer = event.getMultiBufferSource();
-            float alpha = (ticks / 4.0f) * 0.65f;
+            float alpha = (ticks / 6.0f) * 0.7f;
 
             poseStack.pushPose();
-            poseStack.scale(1.03f, 1.03f, 1.03f); // Легкий контурный ореол поверх модели
             var vertexConsumer = buffer.getBuffer(RenderType.entityTranslucentEmissive(WHITE_TEX));
             event.getRenderer().getModel().renderToBuffer(
                     poseStack,
