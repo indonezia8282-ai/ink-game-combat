@@ -1,1 +1,39 @@
+package com.inkcombat;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+
+public class ClientEvents {
+
+    public static final KeyMapping DODGE_KEY = new KeyMapping(
+            "key.inkcombat.dodge",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            "key.categories.inkcombat"
+    );
+
+    @Mod.EventBusSubscriber(modid = InkCombatMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+    public static class ClientModBusEvents {
+        @SubscribeEvent
+        public static void onKeyRegister(RegisterKeyMappingsEvent event) {
+            event.register(DODGE_KEY);
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = InkCombatMod.MODID, value = Dist.CLIENT)
+    public static class ClientForgeEvents {
+        @SubscribeEvent
+        public static void onKeyInput(InputEvent.Key event) {
+            if (DODGE_KEY.consumeClick()) {
+                NetworkHandler.INSTANCE.sendToServer(new DodgePacket());
+            }
+        }
+    }
+}
 
