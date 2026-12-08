@@ -14,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -25,6 +26,37 @@ public static boolean isKnife(ItemStack stack) {
 if (stack.isEmpty()) return false;
 return stack.is(InkCombatMod.COMBAT_KNIFE.get()) || stack.is(KNIVES_TAG);
 }
+private static void setEntityState(LivingEntity entity, CombatState newState, int ticks) {
+if (entity instanceof ServerPlayer sp) {
+DodgeData d = DodgeData.get(sp.getUUID());
+d.state = newState;
+d.stateTicks = ticks;
+}
+entity.getPersistentData().putString("InkCombatState", newState.name());
+entity.getPersistentData().putInt("InkCombatStateTicks", ticks);
+NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity), new StateSyncPacket(entity.getId(), newState, ticks));
+}
+@SubscribeEvent
+public static void onLivingTick(LivingEvent.LivingTickEvent event) {
+LivingEntity entity = event.getEntity();
+if (entity.level().isClientSide() || entity instanceof ServerPlayer) return;
+int ticks = entity.getPersistentData().getInt("InkCombatStateTicks");
+if (ticks > 0) {
+ticks--;
+entity.getPersistentData().putInt("InkCombatStateTicks", ticks);
+String stateName = entity.getPersistentData().getString("InkCombatState");
+if ("KNOCKDOWN".equals(stateName)) {
+entity.setDeltaMovement(entity.getDeltaMovement().x * 0.65, entity.getDeltaMovement().y, entity.getDeltaMovement().z * 0.65);
+if (ticks == 0) {
+setEntityState(entity, CombatState.GETUP, 12);
+}
+} else if ("GETUP".equals(stateName) && ticks == 0) {
+setEntityState(entity, CombatState.IDLE, 0);
+} else if (ticks == 0) {
+setEntityState(entity, CombatState.IDLE, 0);
+}
+}
+}
 @SubscribeEvent
 public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
 if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) return;
@@ -32,8 +64,20 @@ if (!(event.player instanceof ServerPlayer player)) return;
 DodgeData data = DodgeData.get(player.getUUID());
 if (data.cooldownTicks > 0) data.cooldownTicks--;
 if (data.dashCooldownTicks > 0) data.dashCooldownTicks--;
-if (data.dodgeLockTicks > 0) {
-data.dodgeLockTicks--;
+// Тики конечной машины состояний игрока
+if (data.stateTicks > 0) {
+data.stateTicks--;
+if (data.stateTicks == 0) {
+if (data.state == CombatState.KNOCKDOWN) {
+setEntityState(player, CombatState.GETUP, 12);
+NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new PlayAnimPacket(player.getUUID(), "getup"));
+} else if (data.state == CombatState.GETUP || data.state == CombatState.WINDUP_SLASH || data.state == CombatState.DODGE) {
+setEntityState(player, CombatState.IDLE, 0);
+}
+}
+}
+if (data.dodgeLockTicks > 0 || data.state == CombatState.KNOCKDOWN || data.state == CombatState.GETUP) {
+if (data.dodgeLockTicks > 0) data.dodgeLockTicks--;
 player.setDeltaMovement(0, player.getDeltaMovement().y, 0);
 player.hurtMarked = true;
 }
@@ -42,9 +86,11 @@ data.iframesTicks--;
 if (data.iframesTicks == 0) {
 if (!data.dodgeSucceeded) {
 data.cooldownTicks = 140;
+setEntityState(player, CombatState.STUN_COOLDOWN, 140);
 player.displayClientMessage(Component.literal("§7[Уклонение впустую — откат 7 сек]"), true);
 } else {
 data.cooldownTicks = 10;
+setEntityState(player, CombatState.IDLE, 0);
 }
 }
 }
@@ -65,8 +111,14 @@ double dz = attacker.getZ() - player.getZ();
 attacker.knockback(data.pendingKickPower, -dx, -dz);
 attacker.setDeltaMovement(attacker.getDeltaMovement().add(0, 0.38, 0));
 attacker.hurtMarked = true;
-attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 4));
-attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 45, 2));
+// Переводим цель в состояние KNOCKDOWN (50 тиков = 2.5 сек)
+setEntityState(attacker, CombatState.KNOCKDOWN, 50);
+attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 62, 6));
+attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 62, 4));
+if (attacker instanceof ServerPlayer targetSp) {
+NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> targetSp), new PlayAnimPacket(targetSp.getUUID(), "knockdown"));
+}
+NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new WorldVfxPacket(attacker.getX(), attacker.getY(), attacker.getZ(), player.getYRot(), 1));
 player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 1.6f);
 NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), new VisualEffectPacket(player.getUUID(), 2));
 }
@@ -98,18 +150,18 @@ data.dodgeCombo = 0;
 @SubscribeEvent
 public static void onLivingAttack(LivingAttackEvent event) {
 if (event.getEntity().level().isClientSide()) return;
-if (event.getSource().getEntity() instanceof ServerPlayer attackerPlayer) {
-if (DodgeData.get(attackerPlayer.getUUID()).stunTicks > 0) {
+if (event.getSource().getEntity() instanceof LivingEntity att) {
+String st = att.getPersistentData().getString("InkCombatState");
+if (DodgeData.get(att.getUUID()).stunTicks > 0 || "KNOCKDOWN".equals(st) || "GETUP".equals(st)) {
 event.setCanceled(true);
 return;
 }
-if (isKnife(attackerPlayer.getMainHandItem())) {
+if (isKnife(att.getMainHandItem())) {
+setEntityState(att, CombatState.WINDUP_SLASH, 8);
+NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> att), new WorldVfxPacket(att.getX(), att.getY(), att.getZ(), att.getYRot(), 2));
+if (att instanceof ServerPlayer attackerPlayer) {
 NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> attackerPlayer), new PlayAnimPacket(attackerPlayer.getUUID(), "knife_slash"));
 }
-} else if (event.getSource().getEntity() instanceof LivingEntity att) {
-if (DodgeData.get(att.getUUID()).stunTicks > 0) {
-event.setCanceled(true);
-return;
 }
 }
 if (!(event.getEntity() instanceof ServerPlayer defender)) return;
@@ -123,6 +175,7 @@ data.dodgeCombo++;
 data.comboResetTicks = 160;
 defender.level().playSound(null, defender.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.3f + (data.dodgeCombo * 0.1f));
 NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new VisualEffectPacket(defender.getUUID(), 1));
+NetworkHandler.INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> defender), new WorldVfxPacket(defender.getX(), defender.getY(), defender.getZ(), defender.getYRot(), 1));
 if (data.dodgeCombo == 1 || data.dodgeCombo == 2 || data.dodgeCombo == 4 || data.dodgeCombo == 5) {
 defender.displayClientMessage(Component.literal("§fУворот! §e(" + data.dodgeCombo + "/6)"), true);
 return;

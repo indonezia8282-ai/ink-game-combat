@@ -21,5 +21,7 @@ public class NetworkHandler {
         INSTANCE.registerMessage(id++, QteSyncPacket.class, QteSyncPacket::encode, QteSyncPacket::decode, QteSyncPacket::handle);
         INSTANCE.registerMessage(id++, QteActionPacket.class, QteActionPacket::encode, QteActionPacket::decode, QteActionPacket::handle);
         INSTANCE.registerMessage(id++, PlayAnimPacket.class, PlayAnimPacket::encode, PlayAnimPacket::decode, PlayAnimPacket::handle);
+        INSTANCE.registerMessage(id++, WorldVfxPacket.class, WorldVfxPacket::encode, WorldVfxPacket::decode, WorldVfxPacket::handle);
+        INSTANCE.registerMessage(id++, StateSyncPacket.class, StateSyncPacket::encode, StateSyncPacket::decode, StateSyncPacket::handle);
     }
 }
