@@ -2,6 +2,7 @@ package com.inkcombat;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -30,10 +31,11 @@ public class ClientEvents {
     public static class ClientForgeEvents {
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
-            if (DODGE_KEY.consumeClick()) {
-                NetworkHandler.INSTANCE.sendToServer(new DodgePacket());
+            if (DODGE_KEY.consumeClick() && Minecraft.getInstance().player != null) {
+                var input = Minecraft.getInstance().player.input;
+                NetworkHandler.INSTANCE.sendToServer(new DodgePacket(input.forwardImpulse, input.leftImpulse));
+                ClientVisuals.triggerDashFov();
             }
         }
     }
 }
-
