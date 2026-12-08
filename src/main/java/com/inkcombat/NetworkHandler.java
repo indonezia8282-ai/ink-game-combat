@@ -16,6 +16,6 @@ public class NetworkHandler {
     public static void register() {
         int id = 0;
         INSTANCE.registerMessage(id++, DodgePacket.class, DodgePacket::encode, DodgePacket::decode, DodgePacket::handle);
+        INSTANCE.registerMessage(id++, VisualEffectPacket.class, VisualEffectPacket::encode, VisualEffectPacket::decode, VisualEffectPacket::handle);
     }
 }
-
