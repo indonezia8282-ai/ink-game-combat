@@ -24,7 +24,8 @@ description='''Ink Game Hide n Seek combat mechanics'''
 
 [[dependencies.inkcombat]]
     modId="playeranimator"
-    mandatory=false
-    versionRange="[1.0.2,)"
+    mandatory=true
+    versionRange="[1.0.0,)"
     ordering="NONE"
     side="CLIENT"
+
