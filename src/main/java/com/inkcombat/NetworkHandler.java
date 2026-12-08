@@ -16,6 +16,7 @@ public class NetworkHandler {
     public static void register() {
         int id = 0;
         INSTANCE.registerMessage(id++, DodgePacket.class, DodgePacket::encode, DodgePacket::decode, DodgePacket::handle);
+        INSTANCE.registerMessage(id++, DashPacket.class, DashPacket::encode, DashPacket::decode, DashPacket::handle);
         INSTANCE.registerMessage(id++, VisualEffectPacket.class, VisualEffectPacket::encode, VisualEffectPacket::decode, VisualEffectPacket::handle);
         INSTANCE.registerMessage(id++, QteSyncPacket.class, QteSyncPacket::encode, QteSyncPacket::decode, QteSyncPacket::handle);
         INSTANCE.registerMessage(id++, QteActionPacket.class, QteActionPacket::encode, QteActionPacket::decode, QteActionPacket::handle);
