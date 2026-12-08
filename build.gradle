@@ -2,9 +2,8 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '6.0.24'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
-
 
 version = '1.0.0'
 group = 'com.inkcombat'
@@ -17,26 +16,6 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
     mappings channel: 'official', version: '1.20.1'
-    copyIdeResources = true
-
-    runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-
-            mods {
-                inkcombat {
-                    source sourceSets.main
-                }
-            }
-        }
-
-        client {}
-        server {
-            args '--nogui'
-        }
-    }
 }
 
 repositories {
@@ -49,24 +28,6 @@ repositories {
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
     implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20")
-}
-
-tasks.named('processResources', ProcessResources).configure {
-    var replaceProperties = [
-            minecraft_version   : '1.20.1',
-            forge_version       : '47.3.0',
-            mod_id              : 'inkcombat',
-            mod_name            : 'Ink Game Combat',
-            mod_license         : 'MIT',
-            mod_version         : '1.0.0',
-            mod_authors         : 'Author',
-            mod_description     : 'Ink Game Hide n Seek combat mechanics'
-    ]
-    inputs.properties replaceProperties
-
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
-        expand replaceProperties + [project: project]
-    }
 }
 
 tasks.withType(JavaCompile).configureEach {
