@@ -5,10 +5,15 @@ import java.util.Map;
 import java.util.UUID;
 
 public class DodgeData {
-    public int iframesTicks = 0;      // Окно неуязвимости (в тиках, 20 тиков = 1 сек)
-    public int cooldownTicks = 0;     // Кулдаун кнопки уклонения
-    public int dodgeCombo = 0;        // Счетчик успешных уворотов (0..3)
-    public int comboResetTicks = 0;   // Таймер сброса комбо, если долго не уворачивался
+    public int iframesTicks = 0;
+    public int cooldownTicks = 0;
+    public int dodgeCombo = 0;
+    public int comboResetTicks = 0;
+
+    public int qteTicks = 0;
+    public int qteMaxTicks = 0;
+    public UUID qteOpponent = null;
+    public int stunTicks = 0;
 
     private static final Map<UUID, DodgeData> DATA_MAP = new HashMap<>();
 
@@ -20,4 +25,3 @@ public class DodgeData {
         DATA_MAP.remove(uuid);
     }
 }
-
