@@ -1,43 +1,43 @@
-buildscript {
-    repositories {
-        maven { url = 'https://minecraftforge.net' }
-        mavenCentral()
-    }
-    dependencies {
-        classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '6.0.+', changing: true
-    }
+plugins {
+    id "dev.architectury.loom" version "1.6-SNAPSHOT"
+    id "maven-publish"
 }
 
-apply plugin: 'net.minecraftforge.gradle'
-apply plugin: 'eclipse'
-apply plugin: 'idea'
-apply plugin: 'maven-publish'
-
-version = '1.0.0'
-group = 'com.inkcombat'
+version = "1.0.0"
+group = "com.inkcombat"
 
 base {
-    archivesName = 'inkcombat'
+    archivesName = "inkcombat"
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
 
-minecraft {
-    mappings channel: 'official', version: '1.20.1'
+loom {
+    silentMojangMappingsLicense()
+    forge {
+        mixinConfig "inkcombat.mixins.json"
+    }
 }
 
 repositories {
     maven {
         name = "KosmX's maven"
-        url = 'https://kosmx.dev'
+        url = "https://kosmx.dev"
     }
 }
 
 dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
-    implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20")
+    minecraft "com.mojang:minecraft:1.20.1"
+    mappings loom.officialMojangMappings()
+    forge "net.minecraftforge:forge:1.20.1-47.3.0"
+
+    modImplementation "dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20"
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
+    options.encoding = "UTF-8"
+    options.release = 17
 }
